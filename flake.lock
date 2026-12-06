@@ -1,0 +1,45 @@
+{
+  "nodes": {
+    "meltype-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795279436,
+        "narHash": "sha256-e0mZw46PVMLBzqYVny0MnTJySWoyzUZE7fADjR67lsM=",
+        "owner": "yksr-melt",
+        "repo": "Meltype",
+        "rev": "53fa7851c7fe30602b20be3b33c3078b2cd71111",
+        "type": "github"
+      },
+      "original": {
+        "owner": "yksr-melt",
+        "ref": "v1.7.1",
+        "repo": "Meltype",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "meltype-src": "meltype-src",
+        "nixpkgs": "nixpkgs"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

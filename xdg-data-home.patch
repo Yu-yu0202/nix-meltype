@@ -1,0 +1,57 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Ensure the user's data root exists before NativeAOT resolves it.
+
+Environment.GetFolderPath(LocalApplicationData) returns an empty string if
+the directory does not exist. Meltype then uses a relative "Meltype" path.
+Create only the parent so the core can still migrate old AutoIME data.
+
+diff --git a/linux/fcitx5/meltype.cpp b/linux/fcitx5/meltype.cpp
+--- a/linux/fcitx5/meltype.cpp
++++ b/linux/fcitx5/meltype.cpp
+@@ -13,6 +13,7 @@
+ #include <cstdint>
+ #include <cstdio>
+ #include <cstdlib>
++#include <filesystem>
+ #include <functional>
+ #include <memory>
+ #include <string>
+@@ -78,4 +79,23 @@ struct Native {
+     bool load() {
++        const char *overrideDir = std::getenv("MELTYPE_DATA_DIR");
++        if (!overrideDir || !*overrideDir) {
++            const char *xdg = std::getenv("XDG_DATA_HOME");
++            const char *home = std::getenv("HOME");
++            std::filesystem::path dataHome(xdg ? xdg : "");
++            if (!dataHome.is_absolute() && home && *home == '/') {
++                dataHome = std::filesystem::path(home) / ".local/share";
++            }
++            if (!dataHome.is_absolute()) {
++                FCITX_ERROR() << "Meltype: user data directory is not available";
++                return false;
++            }
++            std::error_code error;
++            std::filesystem::create_directories(dataHome, error);
++            if (error) {
++                FCITX_ERROR() << "Meltype: cannot create " << dataHome.string() << ": " << error.message();
++                return false;
++            }
++        }
+         handle = dlopen((meltypeDir() + "/libMeltypeNative.so").c_str(), RTLD_NOW | RTLD_LOCAL);
+         if (!handle) {
+             FCITX_ERROR() << "Meltype: libMeltypeNative.so を読めません: " << dlerror();
+diff --git a/linux/ibus-engine-meltype b/linux/ibus-engine-meltype
+--- a/linux/ibus-engine-meltype
++++ b/linux/ibus-engine-meltype
+@@ -56,2 +56,10 @@ from gi.repository import GLib, GObject, IBus  # noqa: E402
++if not os.environ.get("MELTYPE_DATA_DIR"):
++    data_home = os.environ.get("XDG_DATA_HOME", "")
++    if not os.path.isabs(data_home):
++        data_home = os.path.expanduser("~/.local/share")
++    if not os.path.isabs(data_home):
++        raise SystemExit("Meltype: user data directory is not available")
++    os.makedirs(data_home, exist_ok=True)
++
+ if not _lib.meltype_init(HERE.encode()):
+     print("Meltype: Mozc を使えません (漢字変換はひらがなのままになります)", file=sys.stderr)
