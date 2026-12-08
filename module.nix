@@ -41,7 +41,7 @@ in
         "binary"
       ];
       default = "source";
-      description = "Build the NativeAOT core from source or use the official release binary.";
+      description = "Build the NativeAOT core and settings application from source or use the official release binaries.";
     };
     package = lib.mkOption {
       type = lib.types.package;
@@ -57,8 +57,9 @@ in
     };
     settingsPackage = lib.mkOption {
       type = lib.types.package;
-      default = packages.meltype-settings;
-      defaultText = lib.literalExpression "Meltype's GTK 4 settings application";
+      default =
+        if cfg.variant == "binary" then packages.meltype-settings-bin else packages.meltype-settings;
+      defaultText = lib.literalExpression "Meltype's Avalonia settings application for the selected variant";
       description = "Settings application to install and expose from the input method.";
     };
     zenzai = {

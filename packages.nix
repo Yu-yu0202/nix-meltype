@@ -3,11 +3,16 @@
 pkgs:
 let
   inherit (pkgs) lib callPackage;
-  version = lib.elemAt (builtins.match ".*<Version>([^<]+)</Version>.*" (builtins.readFile "${src}/src/Meltype.Core/Meltype.Core.csproj")) 0;
+  version = lib.elemAt (builtins.match ".*<Version>([^<]+)</Version>.*" (builtins.readFile "${src}/src/Directory.Build.props")) 0;
   meta = {
     homepage = "https://github.com/yksr-melt/Meltype";
     license = lib.licenses.gpl3Plus;
     platforms = systems;
+  };
+  core = callPackage ./core.nix { inherit src version meta; };
+  settings = callPackage ./settings.nix {
+    inherit src version meta;
+    inherit (core) release;
   };
   zenzai = import ./zenzai.nix { inherit pkgs src meta; };
 in
@@ -19,17 +24,13 @@ rec {
     meltype-llama-server-vulkan
     ;
 
-  inherit (callPackage ./core.nix { inherit src version meta; })
+  inherit (core)
     meltype
     meltype-bin
     meltype-mozc-helper
     ;
 
-  meltype-settings = callPackage ./settings.nix {
-    inherit src version meta;
-    # Generate the fallback schema from the official core for this same release.
-    meltype = meltype-bin;
-  };
+  inherit (settings) meltype-settings meltype-settings-bin;
 
   fcitx5-meltype = callPackage ./frontend.nix {
     inherit
