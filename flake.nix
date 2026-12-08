@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     meltype-src = {
-      url = "github:yksr-melt/Meltype/v1.7.1";
+      url = "github:yksr-melt/Meltype/v1.8.0";
       flake = false;
     };
   };
@@ -44,7 +44,12 @@
           packages = packagesFor nixpkgs.legacyPackages.${system};
         in
         {
-          inherit (packages) fcitx5-meltype ibus-meltype;
+          inherit (packages)
+            fcitx5-meltype
+            ibus-meltype
+            meltype-settings
+            meltype-settings-bin
+            ;
         }
       );
 

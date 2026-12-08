@@ -19,14 +19,14 @@
 }:
 let
   releaseAssets = {
-    "1.7.1" = {
+    "1.8.0" = {
       x86_64-linux = {
         suffix = "linux";
-        hash = "sha256:57334414c1f5bad9b418b9035116d7c2094c0dbab7a01867b08333a2ec94ebb8";
+        hash = "sha256:bacdf37f7d2e79ff36858149727fa4b37ca206c614c107d3616019f883ebaa5e";
       };
       aarch64-linux = {
         suffix = "linux-arm64";
-        hash = "sha256:634988729df087539e273569cbe687a8e3ec5eedd6b43efcd1a86718c47f074c";
+        hash = "sha256:de925ebecd9950ea99280a2b1099cdd32658ec09a401bc16ce00f3f8423278c2";
       };
     };
   };
@@ -86,7 +86,7 @@ let
   };
 in
 {
-  inherit meltype-mozc-helper;
+  inherit meltype-mozc-helper release;
   meltype-bin = stdenvNoCC.mkDerivation {
     pname = "meltype-bin";
     inherit version;
@@ -120,7 +120,7 @@ in
     projectFile = project;
     # The SDK in nixpkgs supplies all runtime packs and ILCompiler as local NuGet
     # packages. Meltype has no other PackageReferences.
-    dotnet-sdk = dotnetCorePackages.sdk_10_0;
+    dotnet-sdk = dotnetCorePackages.sdk_11_0;
     selfContainedBuild = true;
     dotnetFlags = aotFlags;
     executables = [ ];
@@ -139,7 +139,7 @@ in
     '';
     installPhase = ''
       runHook preInstall
-      ${installCore "publish/MeltypeNative.so"}
+      ${installCore "publish/libMeltypeNative.so"}
       runHook postInstall
     '';
     postFixup = coreRunpath;

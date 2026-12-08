@@ -36,7 +36,6 @@ stdenv.mkDerivation {
   pname = "${framework}-meltype";
   inherit version src;
   strictDeps = true;
-  patches = [ ./xdg-data-home.patch ];
   nativeBuildInputs = [
     makeWrapper
   ]
@@ -87,7 +86,8 @@ stdenv.mkDerivation {
     dir="$out/lib/meltype"
     ${if isFcitx then "cd .." else ""}
     install -Dm644 linux/icon.png "$dir/icon.png"
-    ln -s ${coreDir}/libMeltypeNative.so ${coreDir}/mozc ${lib.getExe meltype-settings} "$dir/"
+    ln -s ${coreDir}/libMeltypeNative.so ${coreDir}/mozc "$dir/"
+    ln -s ${lib.getExe meltype-settings} "$dir/meltype-settings"
   ''
   + lib.optionalString (zenzaiServer != null) ''
     mkdir -p "$dir/zenzai"
