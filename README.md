@@ -1,6 +1,6 @@
 # Meltype for Nix
 
-[Meltype](https://github.com/yksr-melt/Meltype) v1.8.0 を NixOS / Home Manager で使うための Flake です。
+[Meltype](https://github.com/meltype/Meltype) v1.9.0 を NixOS / Home Manager で使うための Flake です。
 `x86_64-linux` と `aarch64-linux` 向けに、fcitx5 アドオン、IBus エンジン、Avalonia 設定アプリを提供します。
 
 ## 導入
@@ -138,10 +138,10 @@ Standalone の例は `home-manager switch --flake .#alice` で適用します。
 
 `programs.meltype.variant` は既定が `"source"` で、NativeAOT コアと設定アプリをソースからビルドします。
 `"binary"` を指定すると、両方を公式リリースから取得します。対応する Flake パッケージは
-コアが `meltype` / `meltype-bin`、設定アプリが `meltype-settings` / `meltype-settings-bin` です。
-両方とも公式リリースの Mozc Helper を使用します。これは Meltype 専用の標準入出力プロトコルを備え、
-別の入力メソッドの Mozc サーバーとは独立して動作します。上流では固定の Mozc コミットを
-Bazel と manylinux でビルドしています。ここではその成果物だけを固定ハッシュで取り出し、Nix 用に ELF を調整します。
+コアが `meltype` / `meltype-bin`、設定アプリが `meltype-settings` / `meltype-settings-bin`、Mozc が `meltype-mozc` です。
+Meltype v1.9.0 は公式リリースの `mozc_server` と `mozc.data` を同梱し、データフォルダーの `mozc/` を
+プロファイルとして起動します（Mozc Helper は廃止されました）。上流では固定の Mozc コミットを
+Bazel と manylinux でビルドしています。ここでは公式 zip から Mozc の成果物だけを固定ハッシュで取り出し、Nix 用に ELF を調整します。
 fcitx5 の `.so` は、どちらのコアを選んでも利用者の `pkgs.fcitx5` に対してソースからビルドします。
 
 `overlays.default` を `nixpkgs.overlays` に追加すると、同じパッケージを利用者の `pkgs` から直接参照できます。
@@ -160,10 +160,7 @@ fcitx5 本体を独自のパッケージに差し替える場合は、アドオ�
 ## Zenzai
 
 ```nix
-programs.meltype.zenzai = {
-  enable = true;
-  acceleration = "vulkan"; # "cpu"（既定）、"cuda"、"vulkan"
-};
+programs.meltype.zenzai.enable = true;
 ```
 
 既定では無効で、アドオン／エンジンの実行時クロージャーにサーバーもモデルも入りません。
@@ -172,34 +169,29 @@ programs.meltype.zenzai = {
 `UseZenzai` が `false` の場合は GUI でオンにし、`ZenzaiServerPath` と `ZenzaiModelPath` は空にすると
 同梱のものが選ばれます。手動で記入したパスは上流の仕様どおり優先されます。
 
-- **CPU**: GPU ドライバー不要。上流同様、対応する CPU バックエンドを実行時に選びます。
-- **Vulkan**: NVIDIA、AMD、Intel などの Vulkan 対応ドライバーが必要です。NixOS では
-  `hardware.graphics.enable = true;` と使用する GPU 用のドライバーを設定してください。
-- **CUDA**: CUDA に対応する NVIDIA ドライバーと、利用者の nixpkgs で CUDA パッケージへの
-  `allowUnfree` 設定が必要です。NixOS のドライバーは `/run/opengl-driver/lib` から解決します。
-  `nixpkgs.config.cudaCapabilities` でビルド対象を絞れます。
-  standalone Flake の `meltype-llama-server-cuda` は CUDA 依存の評価用に `allowUnfree` を有効にしています。
-
-GPU 版は指定したバックエンドで既定の GPU オフロードを有効にします。
-設定アプリで GPU を選択するか、`config.json` の `ZenzaiDevice` に `llama-server --list-devices` に出る名前を指定できます。
-非 NixOS で GPU を使う場合は、ホスト側の Vulkan ICD または `libcuda.so.1` が Nix のプロセスから見える必要があります。
+Meltype v1.9.0 では Zenzai は CPU のみで実行されます。上流で GPU 選択の設定（`ZenzaiDevice`）がなくなり、
+`llama-server` には常に CPU 用のオプションが渡されます。この Flake でも GPU 用の llama-server は提供せず、
+CPU 向けの `meltype-llama-server` だけをビルドします。GPU ドライバーは不要で、上流同様、
+対応する CPU バックエンドを実行時に選びます。
 
 llama.cpp の版（`b11719`）とソースのハッシュ、モデルのリビジョン、配置名、ハッシュは
 上流の `native/zenzai/zenzai.env` を参照します。リモートでは `ggml-model-Q5_K_M.gguf`、
-インストール時は `zenz-v3.2-small-Q5_K_M.gguf` です。
-v1.8.0 でもこれらの固定値とこの Flake の nixpkgs リビジョンは同じで、既存の Zenzai ビルドを再利用できます。
+インストール時は `zenz-v3.2-small-Q5_K_M.gguf` です。v1.9.0 でも llama.cpp の版とソース、この Flake の
+nixpkgs リビジョンは v1.8.0 と同じです。
+同梱モデルのライセンスは CC BY-SA 4.0 です（上流で表記が Apache 2.0 から CC BY-SA 4.0 に修正されました）。
 
 ## ビルドと検証
 
 ```sh
 nix flake show --all-systems
 nix flake check -L
-nix build -L --no-link .#meltype .#meltype-bin .#meltype-mozc-helper \
+nix build -L --no-link .#meltype .#meltype-bin .#meltype-mozc \
   .#fcitx5-meltype .#ibus-meltype .#meltype-settings .#meltype-settings-bin
 ```
 
 ソース版は `buildDotnetModule` と nixpkgs の .NET 11 SDK（`dotnetCorePackages.sdk_11_0`）を使います。
 NativeAOT 用の NuGet パック（ILCompiler、ランタイムなど）は SDK のローカルソースから解決し、
+コアの NuGet 依存（Google.Protobuf、Grpc.Tools、System.IO.Hashing）は [`core-deps.json`](core-deps.json)、
 設定アプリの Avalonia などの依存関係は [`settings-deps.json`](settings-deps.json) に固定しています。
 `nix flake check` は上流の fcitx5 テスト、IBus のキー処理・Mozc 変換テスト、IBus デーモン経由の
 コンポーネント登録、両設定アプリの Xvfb での起動確認を実行します。自身の構成でのモジュール評価は
@@ -214,7 +206,7 @@ nix run .#meltype-settings
 nix run .#meltype-settings-bin
 ```
 
-モデルを使った推論の確認（CPU の例。Zenzai を使う場合は、利用するバックエンドだけビルドしてください）:
+モデルを使った推論の確認（CPU）:
 
 ```sh
 model="$(nix build --no-link --print-out-paths .#zenzai-model)"
@@ -229,19 +221,16 @@ curl --fail http://127.0.0.1:8080/completion \
   -d '{"prompt":"\uee00キョウハイイテンキデスネ\uee01","n_predict":24,"temperature":0}'
 ```
 
-GPU では `.#meltype-llama-server-vulkan` または `.#meltype-llama-server-cuda` で `--list-devices` を確認し、
-上のサーバー起動を `-ngl auto --device Vulkan0` または `-ngl auto --device CUDA0`（表示された名前）で試します。
-`-lv 5` を付けると、どのデバイスにモデルが配置されたかをログで確認できます。
+v1.9.0 は CPU 専用のため、GPU 用の追加ビルドや `--device` 指定は不要です。
 デスクトップでの確認は、Meltype に切り替えて日本語を変換し `llama-server` の起動を確認してください。
 アドオン共存は、Meltype と既存の Mozc / Hazkey を同じプロファイルに登録し、両者で入力・切り替えを試せます。
 Wayland のネイティブ入力経路は対象のコンポジター上で、設定画面の起動は GUI セッションで確認してください。
-`x86_64-linux` ではソース版・公式バイナリ版のコアで fcitx5 / IBus のテストと打鍵数の保存を確認し、
-両設定アプリを Xvfb と headless Weston（XWayland）で起動しました。
-aarch64 端末は未所持のため、`aarch64-linux` は Flake 評価と公式 ELF の確認まで実施しています。
+`x86_64-linux` ではソース版・公式バイナリ版のコアで fcitx5 と IBus のテスト、両設定アプリの Xvfb での起動確認を実施しています。
+aarch64 端末は未所持のため、`aarch64-linux` は Flake 評価まで実施しています。
 ビルド・実行は同アーキテクチャのマシンか Nix ビルダーで、上記と同じ `nix build` / `nix flake check` コマンドを実行してください。
 
 ## 出典とライセンス
 
 この Flake は [Unlicense](LICENSE) です。[aster-void/nix-meltype](https://github.com/aster-void/nix-meltype)（Unlicense）の
 `packagesFor`、コアと Mozc の配置・ELF 調整、フロントエンドの起動・テスト方法を再利用しています。原作者である aster-void 氏に感謝を申し上げます。
-パッケージの Meltype、Mozc、llama.cpp、zenz モデルには各上流のライセンスが適用されます。
+パッケージの Meltype、Mozc、llama.cpp、zenz モデルには各上流のライセンスが適用されます（zenz モデルは CC BY-SA 4.0）。
