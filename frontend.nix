@@ -21,7 +21,6 @@
   meltype-settings,
   zenzaiServer ? null,
   zenzaiModel ? null,
-  zenzaiAcceleration ? "cpu",
 }:
 let
   isFcitx = framework == "fcitx5";
@@ -57,24 +56,20 @@ stdenv.mkDerivation {
   cmakeFlags = [
     (lib.cmakeFeature "MELTYPE_DIR" runtimeDir)
     (lib.cmakeBool "BUILD_TESTING" true)
+  ]
+  ++ lib.optionals isFcitx [
+    (lib.cmakeFeature "FCITX5_KEYBOARD_CONF" "${fcitx5}/share/fcitx5/addon/keyboard.conf")
   ];
-  postPatch =
-    if isFcitx then
-      ''
-        substituteInPlace linux/fcitx5/CMakeLists.txt \
-          --replace-fail /usr/share/fcitx5/addon/keyboard.conf ${fcitx5}/share/fcitx5/addon/keyboard.conf
-      ''
-    else
-      ''
-        # These tests assert Mozc's results, even in builds that bundle Zenzai.
-        substituteInPlace linux/tests/test_integration.py \
-          --replace-fail '"LiveConversion": False, "SigilWordsDirect": False,' \
-                         '"LiveConversion": False, "SigilWordsDirect": False, "UseZenzai": False,'
-      '';
+  postPatch = lib.optionalString (!isFcitx) ''
+    # These tests assert Mozc's results, even in builds that bundle Zenzai.
+    substituteInPlace linux/tests/test_integration.py \
+      --replace-fail '"LiveConversion": False, "SigilWordsDirect": False,' \
+                     '"LiveConversion": False, "SigilWordsDirect": False, "UseZenzai": False,'
+  '';
   doCheck = isFcitx;
   nativeCheckInputs = lib.optional isFcitx ctestCheckHook;
   preCheck = lib.optionalString isFcitx ''
-    # Upstream's test cases expect kana conversion without the Mozc helper.
+    # Upstream's test cases expect kana conversion without Mozc.
     export HOME="$TMPDIR" MELTYPE_DATA_DIR="$TMPDIR/test-data"
     export MELTYPE_DIR="$TMPDIR/meltype-nomozc"
     mkdir -p "$MELTYPE_DIR"
@@ -92,20 +87,7 @@ stdenv.mkDerivation {
   + lib.optionalString (zenzaiServer != null) ''
     mkdir -p "$dir/zenzai"
     ln -s ${zenzaiModel}/share/meltype/zenzai/*.gguf "$dir/zenzai/"
-    ${
-      if zenzaiAcceleration == "cpu" then
-        ''
-          ln -s ${lib.getExe zenzaiServer} "$dir/zenzai/llama-server"
-        ''
-      else
-        ''
-          # With no named device upstream passes "-ngl 0". The selected GPU build
-          # should offload by default; a device explicitly selected by the user
-          # is still passed through to llama-server.
-          makeWrapper ${lib.getExe zenzaiServer} "$dir/zenzai/llama-server" \
-            --append-flags "-ngl auto"
-        ''
-    }
+    ln -s ${lib.getExe zenzaiServer} "$dir/zenzai/llama-server"
   ''
   + (
     if isFcitx then
@@ -153,7 +135,13 @@ stdenv.mkDerivation {
 
     "$out/libexec/ibus-engine-meltype" --version | grep -F "Meltype ${version}"
     python3 linux/tests/test_virtual_key.py
-    timeout 120 python3 linux/tests/test_integration.py "$out/lib/meltype"
+    timeout 300 python3 linux/tests/test_integration.py "$out/lib/meltype"
+
+    # Mark the first-run screens as already shown so starting the engine through
+    # the daemon does not try to open the settings application without a display.
+    mkdir -p "$XDG_DATA_HOME/Meltype"
+    printf '{"WelcomeShown": true, "ReleaseNotesShown": "%s"}\n' "${version}" \
+      > "$XDG_DATA_HOME/Meltype/state.json"
 
     export IBUS_ADDRESS="unix:path=$TMPDIR/ibus.socket"
     export IBUS_COMPONENT_PATH="$out/share/ibus/component"

@@ -15,11 +15,6 @@ let
   # GNOME daemon's component search path rather than replacing the daemon.
   gnomeIbus = homeManager && cfg.framework == "ibus";
   defaultFramework = if !homeManager && (im.enabled or null) != null then im.enabled else "fcitx5";
-  llamaServers = {
-    cpu = packages.meltype-llama-server;
-    cuda = packages.meltype-llama-server-cuda;
-    vulkan = packages.meltype-llama-server-vulkan;
-  };
   frontend = if framework == "ibus" then packages.ibus-meltype else packages.fcitx5-meltype;
   installed = [ cfg.settingsPackage ];
 in
@@ -48,9 +43,8 @@ in
       default = frontend.override {
         meltype = if cfg.variant == "binary" then packages.meltype-bin else packages.meltype;
         meltype-settings = cfg.settingsPackage;
-        zenzaiServer = if cfg.zenzai.enable then llamaServers.${cfg.zenzai.acceleration} else null;
+        zenzaiServer = if cfg.zenzai.enable then packages.meltype-llama-server else null;
         zenzaiModel = if cfg.zenzai.enable then packages.zenzai-model else null;
-        zenzaiAcceleration = cfg.zenzai.acceleration;
       };
       defaultText = lib.literalExpression "the Meltype addon or engine built with the selected options";
       description = "Override the complete fcitx5 addon or IBus engine.";
@@ -62,18 +56,7 @@ in
       defaultText = lib.literalExpression "Meltype's Avalonia settings application for the selected variant";
       description = "Settings application to install and expose from the input method.";
     };
-    zenzai = {
-      enable = lib.mkEnableOption "the bundled Zenzai model and inference server";
-      acceleration = lib.mkOption {
-        type = lib.types.enum [
-          "cpu"
-          "cuda"
-          "vulkan"
-        ];
-        default = "cpu";
-        description = "Inference backend for the bundled Zenzai server.";
-      };
-    };
+    zenzai.enable = lib.mkEnableOption "the bundled Zenzai model and CPU inference server";
   };
 
   config = lib.mkIf cfg.enable (

@@ -19,14 +19,14 @@
 }:
 let
   releaseAssets = {
-    "1.8.0" = {
+    "1.9.0" = {
       x86_64-linux = {
         suffix = "linux";
-        hash = "sha256:bacdf37f7d2e79ff36858149727fa4b37ca206c614c107d3616019f883ebaa5e";
+        hash = "sha256:d7cdaf4596b68b4c3010ba42b03cc949ff78c30df0e6ccd3a5c059e1a494141c";
       };
       aarch64-linux = {
         suffix = "linux-arm64";
-        hash = "sha256:de925ebecd9950ea99280a2b1099cdd32658ec09a401bc16ce00f3f8423278c2";
+        hash = "sha256:19de556ae1d706282a8339de79f61bb0b3aa83c1eccacd3d8f89796a063471f6";
       };
     };
   };
@@ -39,7 +39,7 @@ let
     install -Dm755 ${library} "$out/lib/meltype/libMeltypeNative.so"
     install -Dm644 LICENSE "$out/share/licenses/meltype/LICENSE"
     install -Dm644 THIRD-PARTY-NOTICES.md "$out/share/licenses/meltype/THIRD-PARTY-NOTICES.md"
-    ln -s ${meltype-mozc-helper}/lib/meltype/mozc "$out/lib/meltype/mozc"
+    ln -s ${meltype-mozc}/lib/meltype/mozc "$out/lib/meltype/mozc"
   '';
   # NativeAOT loads these with dlopen, so fixup's shrink-rpath cannot see them.
   coreRunpath = ''
@@ -57,8 +57,8 @@ let
     "-p:TreatWarningsAsErrors=true"
   ];
   project = "src/Meltype.Core.CApi/Meltype.Core.CApi.csproj";
-  meltype-mozc-helper = stdenvNoCC.mkDerivation {
-    pname = "meltype-mozc-helper";
+  meltype-mozc = stdenvNoCC.mkDerivation {
+    pname = "meltype-mozc";
     inherit version;
     src = release;
     nativeBuildInputs = [
@@ -70,13 +70,16 @@ let
     dontBuild = true;
     installPhase = ''
       runHook preInstall
-      install -Dm755 mozc/meltype_mozc_helper "$out/lib/meltype/mozc/meltype_mozc_helper"
-      install -Dm644 mozc/MOZC-LICENSE.txt "$out/share/licenses/meltype-mozc-helper/MOZC-LICENSE.txt"
-      install -Dm644 mozc/MOZC-CREDITS.html "$out/share/licenses/meltype-mozc-helper/MOZC-CREDITS.html"
+      dir="$out/lib/meltype/mozc"
+      install -Dm755 mozc/mozc_server "$dir/mozc_server"
+      install -Dm644 mozc/mozc.data "$dir/mozc.data"
+      install -Dm644 mozc/MOZC-LICENSE.txt "$out/share/licenses/meltype-mozc/MOZC-LICENSE.txt"
+      install -Dm644 mozc/MOZC-CREDITS.html "$out/share/licenses/meltype-mozc/MOZC-CREDITS.html"
+      install -Dm644 mozc/MOZC-UT-NOTICE.txt "$out/share/licenses/meltype-mozc/MOZC-UT-NOTICE.txt"
       runHook postInstall
     '';
     meta = meta // {
-      description = "Official Mozc conversion helper for Meltype";
+      description = "Official Mozc server and dictionary bundle for Meltype";
       license = with lib.licenses; [
         gpl3Plus
         bsd3
@@ -86,7 +89,7 @@ let
   };
 in
 {
-  inherit meltype-mozc-helper release;
+  inherit meltype-mozc release;
   meltype-bin = stdenvNoCC.mkDerivation {
     pname = "meltype-bin";
     inherit version;
@@ -118,8 +121,7 @@ in
     pname = "meltype";
     inherit version src;
     projectFile = project;
-    # The SDK in nixpkgs supplies all runtime packs and ILCompiler as local NuGet
-    # packages. Meltype has no other PackageReferences.
+    nugetDeps = ./core-deps.json;
     dotnet-sdk = dotnetCorePackages.sdk_11_0;
     selfContainedBuild = true;
     dotnetFlags = aotFlags;
